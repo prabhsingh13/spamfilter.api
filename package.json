@@ -4,7 +4,7 @@
   "private": true,
   "description": "Instagram profile spam/privacy checker: Express API proxy + single-page verifier UI for SMM panel order forms.",
   "type": "module",
-  "main": "src/server.js",
+  "main": "index.js",
   "scripts": {
     "start": "node src/server.js",
     "dev": "node --watch src/server.js",

@@ -133,6 +133,8 @@ Shared cPanel hosting cannot run Node.js; use a **Hostinger VPS**.
    sudo cp .env.example .env && sudo nano .env   # fill keys/origins
    sudo npm ci --omit=dev
    ```
+   On Hostinger's Node.js hosting, set the app's **Entry File to `index.js`**
+   (repo root). It boots `src/server.js`; `npm start` does the same locally.
 4. Run it under PM2 (auto-restart, boot startup):
    ```bash
    sudo npm i -g pm2
