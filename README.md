@@ -9,7 +9,10 @@ Deployed on **Vercel** for smooth integration and future updates. 🔥
 
 ## 🌟 Features
 ✅ Check if an Instagram profile is **public** or **private**
-✅ Verify if **Spam Follower Protection** is enabled
+✅ Verify if **Spam Follower Protection / Flag for Review** is enabled
+✅ **One shared validator script** (`public/spamfilter.module.js`) used by the
+   demo page and by every panel — no duplicated client code to keep in sync
+✅ Verify **profile links and bare @usernames** from the order form itself
 ✅ Fast & reliable API response
 ✅ **Easy to integrate** with any website
 
@@ -17,6 +20,66 @@ Deployed on **Vercel** for smooth integration and future updates. 🔥
 
 ## 🚀 Live Demo
 [🔗 Click here to test](https://spamfilter-api.vercel.app)
+
+---
+
+## 🔌 Use on pscheapsmm.com (or any panel)
+
+### Browser-side validation (order form)
+Add the shared module next to your existing link input. The only requirement is
+`id="link"`; the status elements are created automatically:
+
+```html
+<input type="text" id="link" name="link" class="form-control" required>
+
+<script>window.SPAM_FILTER_API_BASE = 'https://spamfilter-api.vercel.app';</script>
+<script src="https://spamfilter-api.vercel.app/spamfilter.module.js" defer></script>
+```
+
+What it does on blur/Enter: normalizes Instagram URLs, accepts reel/post/story/
+share links directly, and verifies profile links **and bare @usernames** through
+`/api/checkProfile`, showing Private / "Flag for Review" errors next to the
+input. Panel pages never see a RapidAPI key.
+
+### Server-side verification (PHP, recommended as a second gate)
+`pscheapsmm.com` can also verify usernames on the server when an order is
+submitted — no CORS involved at all:
+
+```php
+function spamfilter_verify(string $username): array {
+    $username = ltrim(trim($username), '@');
+    if (!preg_match('/^[A-Za-z0-9._]{1,30}$/', $username)) {
+        return ['ok' => false, 'reason' => 'invalid_username'];
+    }
+    $url = 'https://spamfilter-api.vercel.app/api/checkProfile?username=' . rawurlencode($username);
+    $ch = curl_init($url);
+    curl_setopt_array($ch, [
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_TIMEOUT        => 15,
+        CURLOPT_CONNECTTIMEOUT => 5,
+    ]);
+    $body = curl_exec($ch);
+    $code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    curl_close($ch);
+
+    if ($code !== 200) { return ['ok' => false, 'reason' => 'api_unavailable']; }
+
+    $json = json_decode($body ?: '', true);
+    $data = $json['data'] ?? null;
+    if (!is_array($data)) { return ['ok' => false, 'reason' => 'bad_response']; }
+    if (($data['is_private'] ?? true) === true) { return ['ok' => false, 'reason' => 'private']; }
+    if (($data['spam_follower_setting_enabled'] ?? false) === true) { return ['ok' => false, 'reason' => 'flag_for_review']; }
+    return ['ok' => true];
+}
+```
+
+Reject the order when `ok` is `false`; `reason` maps to the same messages the
+browser script shows.
+
+### Cross-origin browser calls
+`pscheapsmm.com` (and `www.pscheapsmm.com`) are already in the CORS allowlist,
+so `fetch` calls from panel pages succeed. To allow additional panel domains,
+add them to the `ALLOWED_ORIGINS` environment variable shown below.
 
 ---
 
@@ -81,8 +144,9 @@ GET https://spamfilter-api.vercel.app/api/checkProfile?username=instagram
  ┣ 📂 api
  ┃ ┗ 📜 checkProfile.js    # /api/checkProfile Vercel function (key-safe proxy)
  ┣ 📂 public
- ┃ ┗ 📜 index.html         # Same-origin demo/test page (Module 2 logic)
- ┣ 📜 index.html           # Client snippet (Module 2) for the SMM order form
+ ┃ ┣ 📜 index.html             # Same-origin demo/test page (loads the module)
+ ┃ ┗ 📜 spamfilter.module.js   # THE validator — panels load this from the deployment
+ ┣ 📜 index.html               # Panel integration snippet + live preview of it
  ┣ 📜 .env                 # Local-only, git-ignored — never commit
  ┣ 📜 package.json
  ┣ 📜 vercel.json

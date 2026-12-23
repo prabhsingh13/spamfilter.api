@@ -1,293 +1,139 @@
 <!DOCTYPE html>
 <html lang="en">
 
-<head>
-    <title>Spam-Filter Project</title>
-    <!-- Required meta tags -->
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no" />
+<!--
+    PANEL INTEGRATION SNIPPET (pscheapsmm.com / any SMM panel order form)
 
-    <!-- Bootstrap CSS v5.2.1 -->
+    The whole project depends on ONE shared validator, served by this project at
+    https://spamfilter-api.vercel.app/spamfilter.module.js  (source: public/spamfilter.module.js).
+    Do not inline validator code on panel pages; load the module instead so fixes
+    ship everywhere from a single place.
+
+    Minimal markup a panel page needs:
+
+        <input type="text" id="link" name="link" class="form-control" required>
+        <script>window.SPAM_FILTER_API_BASE = 'https://spamfilter-api.vercel.app';</script>
+        <script src="https://spamfilter-api.vercel.app/spamfilter.module.js" defer></script>
+
+    The module auto-creates the status elements (#link-error, #link-success,
+    #link-loading) next to the input, normalizes Instagram URLs, and verifies
+    profile links and bare usernames against /api/checkProfile. Only the input's
+    id="link" is required.
+-->
+
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Panel Snippet &mdash; Instagram Spam Filter Validator</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet"
         integrity="sha384-T3c6CoIi6uLrA9TneNEoa7RxnatzjcDSCmG1MXxSR1GAsXEV/Dwwykc2MPK8M2HN" crossorigin="anonymous" />
+    <style>
+        body {
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: linear-gradient(135deg, #0f172a 0%, #1e293b 55%, #0f172a 100%);
+            color: #e2e8f0;
+        }
+
+        .snippet-card {
+            width: 100%;
+            max-width: 560px;
+            background: rgba(15, 23, 42, .92);
+            border: 1px solid rgba(148, 163, 184, .25);
+            border-radius: 1rem;
+            box-shadow: 0 24px 60px rgba(0, 0, 0, .45);
+        }
+
+        .snippet-subtitle {
+            color: #94a3b8;
+            font-size: .9rem;
+        }
+
+        .snippet-note {
+            color: #64748b;
+            font-size: .8rem;
+        }
+
+        .form-control {
+            background: #0b1220;
+            border-color: #334155;
+            color: #e2e8f0;
+        }
+
+        .form-control::placeholder {
+            color: #64748b;
+        }
+
+        .form-control:focus {
+            background: #0b1220;
+            border-color: #6366f1;
+            color: #e2e8f0;
+            box-shadow: 0 0 0 .2rem rgba(99, 102, 241, .25);
+        }
+
+        .snippet-code {
+            background: #0b1220;
+            border: 1px solid #334155;
+            border-radius: .5rem;
+            color: #c7d2fe;
+            font-size: .78rem;
+            white-space: pre-wrap;
+            word-break: break-word;
+        }
+
+        .text-success {
+            color: #4ade80 !important;
+        }
+
+        .text-danger {
+            color: #f87171 !important;
+        }
+
+        .text-primary {
+            color: #818cf8 !important;
+        }
+    </style>
 </head>
 
 <body>
-    <main class="h-100vh">
-        <div class="container-fluid py-3">
-            <div class="row d-flex justify-content-center align-items-center">
-                <div class="col-lg-7">
-                    <div class="card shadow-sm p-3 bg-warning">
-                        <div class="card-body">
-                            <div class="tab-content mt-3" id="orderTabsContent">
-                                <div class="tab-pane fade show active" id="new-order" role="tabpanel">
-                                    <form id="order-form" method="POST">
-                                        <fieldset class="border p-3 rounded">
-                                            <legend class="float-none w-auto px-2">Order Details</legend>
-                                            <div class="mb-3">
-                                                <label for="link" class="form-label">Link <i class="fas fa-info-circle"
-                                                        data-bs-toggle="popover" data-bs-trigger="hover"
-                                                        data-bs-content="Must be Public"></i></label>
-                                                <input type="text" class="form-control" id="link" name="link"
-                                                    placeholder="Account Must be Public" autocomplete="off" required>
-                                                <div id="link-error"></div>
-                                                <div id="link-success"></div>
-                                            </div>
-                                        </fieldset>
-                                    </form>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
+    <div class="card snippet-card p-4">
+        <div class="card-body">
+            <h1 class="h5 fw-bold mb-1">Panel Snippet Preview</h1>
+            <p class="snippet-subtitle mb-4">
+                Exactly what an order form feels like after pasting the snippet below:
+                same input id, same live verification, zero duplicated logic.
+            </p>
+
+            <form id="order-form" onsubmit="event.preventDefault(); return false;" autocomplete="off" novalidate>
+                <label for="link" class="form-label snippet-subtitle">Link</label>
+                <input type="text" class="form-control form-control-lg" id="link" name="link"
+                    placeholder="https://instagram.com/username  or  @username" required />
+
+                <div id="link-error" class="text-danger mt-2 small"></div>
+                <div id="link-success" class="text-success mt-2 small"></div>
+                <div id="link-loading" class="text-primary mt-2 small" style="display: none;">
+                    &#9203; Checking, please wait...
                 </div>
-            </div>
+            </form>
+
+            <p class="snippet-note mt-4 mb-2">Paste this into the panel&rsquo;s order page:</p>
+            <pre class="snippet-code p-3 mb-0">&lt;input type="text" id="link" name="link" class="form-control" required&gt;
+
+&lt;script&gt;window.SPAM_FILTER_API_BASE = 'https://spamfilter-api.vercel.app';&lt;/script&gt;
+&lt;script src="https://spamfilter-api.vercel.app/spamfilter.module.js" defer&gt;&lt;/script&gt;</pre>
         </div>
-    </main>
+    </div>
 
-    <!-- Module 2 -->
-    <script>
-        document.addEventListener('DOMContentLoaded', function () {
-            // All profile checks go through our proxy. RapidAPI keys never appear in this page.
-            const API_BASE = 'https://spamfilter-api.vercel.app';
+    <!-- Loads the single shared validator from this repo (same file Vercel serves).
+         Panel pages use the absolute URL shown in the snippet above instead. -->
+    <script>window.SPAM_FILTER_API_BASE = 'https://spamfilter-api.vercel.app';</script>
+    <script src="public/spamfilter.module.js" defer></script>
 
-            const linkInput = document.getElementById('link');
-
-            function createDiv(id, className, text = '') {
-                let div = document.getElementById(id);
-                if (!div) {
-                    div = document.createElement('div');
-                    div.id = id;
-                    div.className = className;
-                    div.textContent = text;
-                    linkInput.parentNode.appendChild(div);
-                }
-                return div;
-            }
-
-            const errorDiv = createDiv('link-error', 'text-danger mt-2');
-            const successDiv = createDiv('link-success', 'text-success mt-2');
-            const loadingDiv = createDiv('link-loading', 'text-primary mt-2', '⏳ Checking, please wait...');
-
-            loadingDiv.style.display = 'none';
-
-            // Cancel any in-flight check so a fast typist cannot stack API calls.
-            let inFlight = null;
-
-            function abortPendingCheck() {
-                if (inFlight) {
-                    inFlight.abort();
-                    inFlight = null;
-                }
-            }
-
-            function showError(html) {
-                errorDiv.innerHTML = html;
-                errorDiv.style.display = 'block';
-                successDiv.style.display = 'none';
-                linkInput.classList.remove('is-valid');
-                linkInput.classList.add('is-invalid');
-            }
-
-            function showSuccess(text) {
-                successDiv.textContent = text;
-                successDiv.style.display = 'block';
-                errorDiv.style.display = 'none';
-                linkInput.classList.remove('is-invalid');
-                linkInput.classList.add('is-valid');
-            }
-
-            function extractAllUrls(text) {
-                const regex = /(https?:\/\/[^\s]+)/gi;
-                return text.match(regex) || [];
-            }
-
-            function extractUsername(raw) {
-                const original = raw.trim();
-                const clean = original.replace(/^@/, '');
-                const usernameRegex = /^[a-zA-Z0-9._]{1,30}$/;
-                if (usernameRegex.test(clean)) return { original, clean };
-                return null;
-            }
-
-            function isInstagram(url) {
-                try { return new URL(url).hostname.replace(/^www\./, '').endsWith('instagram.com'); }
-                catch { return false; }
-            }
-
-            function cleanInstagramURL(url) {
-                try {
-                    const u = new URL(url);
-                    const parts = u.pathname.split('/').filter(Boolean);
-                    if (!parts.length) return url;
-
-                    const reserved = ['reel', 'reels', 'p', 'stories', 'share'];
-                    const media = ['reel', 'reels', 'p'];
-                    const first = parts[0].toLowerCase();
-
-                    // Stories/share links carry state in the query string, so keep it.
-                    if (first === 'stories' || first === 'share') return url;
-
-                    const isProfile = !reserved.includes(first);
-                    const isMedia = media.includes(first);
-
-                    if (isProfile || isMedia) {
-                        return `https://${u.host}/${parts.join('/')}/`;
-                    }
-                    return url;
-                } catch { return url; }
-            }
-
-            function detectInstagramRoute(url) {
-                const u = new URL(url);
-                const parts = u.pathname.split('/').filter(Boolean);
-                const first = parts[0]?.toLowerCase();
-                if (!first) return 'unknown';
-                if (['reel', 'reels', 'p'].includes(first)) return 'media';
-                if (['stories', 'share'].includes(first)) return 'non_profile';
-                return 'profile';
-            }
-
-            function profileUsername(url) {
-                try {
-                    const parts = new URL(url).pathname.split('/').filter(Boolean);
-                    const candidate = parts[0] || '';
-                    return extractUsername(candidate)?.clean || null;
-                } catch { return null; }
-            }
-
-            function parseInput(raw) {
-                raw = raw.trim();
-                const urls = extractAllUrls(raw);
-                if (urls.length > 1) return { type: 'multi_link_error' };
-
-                if (urls.length === 1) {
-                    const url = urls[0];
-                    if (isInstagram(url)) return { type: 'instagram_link', value: cleanInstagramURL(url) };
-                    return { type: 'generic_link', value: url };
-                }
-
-                const usernameData = extractUsername(raw);
-                if (usernameData) return { type: 'username', original: usernameData.original, clean: usernameData.clean };
-
-                if (raw.length > 30) return { type: 'invalid_long' };
-                if (raw.length > 0) return { type: 'invalid_short' };
-                return { type: 'empty' };
-            }
-
-            async function checkProfileStatus(username) {
-                abortPendingCheck();
-                inFlight = new AbortController();
-                const { signal } = inFlight;
-
-                loadingDiv.style.display = 'block';
-                errorDiv.style.display = 'none';
-                successDiv.style.display = 'none';
-
-                try {
-                    const api = `${API_BASE}/api/checkProfile?username=${encodeURIComponent(username)}`;
-                    const response = await fetch(api, { signal });
-
-                    if (!response.ok) {
-                        const message = response.status === 404
-                            ? 'Profile not found. Check the link or username.'
-                            : `API Error: ${response.status}`;
-                        throw new Error(message);
-                    }
-
-                    const result = await response.json();
-                    loadingDiv.style.display = 'none';
-
-                    if (!result || !result.data) {
-                        showError('❌ Unable to verify profile. Try again later.');
-                        return;
-                    }
-
-                    const { is_private, spam_follower_setting_enabled } = result.data;
-
-                    if (is_private === true) {
-                        showError('❌ Profile is private.<br>Please make it public before placing an order.');
-                    } else if (spam_follower_setting_enabled === true) {
-                        showError('❌ "Flag for Review" is ON.<br>Please turn it OFF before placing an order.<br><span style="color:#555;">Ignore, if you just turned it off.</span>');
-                    } else {
-                        showSuccess('✅ Account is Public, You can place an order.');
-                    }
-                } catch (err) {
-                    if (err.name === 'AbortError') return;
-                    loadingDiv.style.display = 'none';
-                    // textContent: err.message must never be injected as HTML.
-                    errorDiv.textContent = `❌ Error: ${err.message}`;
-                    errorDiv.style.display = 'block';
-                    successDiv.style.display = 'none';
-                    linkInput.classList.remove('is-valid');
-                    linkInput.classList.add('is-invalid');
-                } finally {
-                    if (inFlight && inFlight.signal.aborted === false) inFlight = null;
-                }
-            }
-
-            linkInput.addEventListener('blur', function () {
-                const raw = linkInput.value.trim();
-
-                abortPendingCheck();
-                linkInput.classList.remove('is-valid', 'is-invalid');
-                errorDiv.style.display = 'none';
-                errorDiv.textContent = '';
-                successDiv.style.display = 'none';
-                loadingDiv.style.display = 'none';
-
-                if (!raw) return;
-
-                const parsed = parseInput(raw);
-
-                if (parsed.type === 'multi_link_error') {
-                    showError('❌ Too many links detected.');
-                    return;
-                }
-
-                if (parsed.type === 'invalid_long' || parsed.type === 'invalid_short') {
-                    showError('❌ Invalid input. Enter a valid link or username.');
-                    return;
-                }
-
-                if (parsed.type === 'instagram_link') {
-                    linkInput.value = parsed.value;
-                    const route = detectInstagramRoute(parsed.value);
-
-                    if (route === 'profile') {
-                        const username = profileUsername(parsed.value);
-                        if (username) {
-                            checkProfileStatus(username);
-                        } else {
-                            showError('❌ Could not read a username from that Instagram link.');
-                        }
-                        return;
-                    }
-
-                    // Media (reel/reels/p), stories, share and unknown routes are accepted as-is.
-                    showSuccess('✅ Valid link.');
-                    return;
-                }
-
-                if (parsed.type === 'username') {
-                    linkInput.value = parsed.original;
-                    showSuccess('✅ Username accepted. Profile will be checked at order time.');
-                    return;
-                }
-
-                if (parsed.type === 'generic_link') {
-                    linkInput.value = parsed.value;
-                    showSuccess('✅ Valid link.');
-                    return;
-                }
-            });
-        });
-    </script>
-
-    <!-- Bootstrap JavaScript Libraries -->
     <script src="https://cdn.jsdelivr.net/npm/@popperjs/core@2.11.8/dist/umd/popper.min.js"
         integrity="sha384-I7E8VVD/ismYTF4hNIPjVp/ZKvgyol6VFvRkX/vR+Vc4jQkC+hVqc2pM8ODewa9r"
         crossorigin="anonymous"></script>
-
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.min.js"
         integrity="sha384-BBtl+eGJRgqQAUMxJ7pMwbEyER4l1gO15P+16Ep7Q9Q+zqX6gSbd85u4mG4QzX+"
         crossorigin="anonymous"></script>
