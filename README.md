@@ -1,49 +1,81 @@
-# 🚀 Instagram Spam Filter API
+# Instagram Spam Filter
 
-This project provides an **API to check Instagram profile details**, including:
-- **Public/Private status**
-- **Spam Follower Protection status**
-- **Flag for Review status**
+A Node.js + Express service that checks Instagram profiles for **Private** and
+**"Flag for Review" (spam follower protection)** status before an SMM order is
+placed. It serves one page (link/username verifier UI) and one API endpoint
+that proxies RapidAPI with server-side keys.
 
-Deployed on **Vercel** for smooth integration and future updates. 🔥
+Built for **Hostinger** (VPS) deployment. No Vercel functions, no build step:
+`npm install && npm start`.
 
-## 🌟 Features
-✅ Check if an Instagram profile is **public** or **private**
-✅ Verify if **Spam Follower Protection / Flag for Review** is enabled
-✅ **One shared validator script** (`public/spamfilter.module.js`) used by the
-   demo page and by every panel — no duplicated client code to keep in sync
-✅ Verify **profile links and bare @usernames** from the order form itself
-✅ Fast & reliable API response
-✅ **Easy to integrate** with any website
+## Layout (no duplicated client code)
 
----
+```txt
+repo root
+ ├── src/
+ │   ├── server.js            # Express bootstrap, headers, CORS, rate limit, static
+ │   ├── config.js            # PORT, RapidAPI keys, ALLOWED_ORIGINS
+ │   ├── routes/checkProfile.js
+ │   └── lib/upstream.js      # username validation + RapidAPI proxy with key fallback
+ ├── public/
+ │   ├── index.html           # simple verifier UI (same origin as the API)
+ │   └── js/app.js            # THE single client validator — panels load this file
+ ├── test/                    # node --test suites (upstream + API routes)
+ ├── .env.example
+ └── package.json
+```
 
-## 🚀 Live Demo
-[🔗 Click here to test](https://spamfilter-api.vercel.app)
+There is exactly one client script (`public/js/app.js`). The bundled page and
+every panel use that same file; nothing is inlined anywhere.
 
----
+## API
 
-## 🔌 Use on pscheapsmm.com (or any panel)
+### `GET /api/checkProfile?username=<name>`
+
+Accepts a username (leading `@` allowed). Server-side validation:
+`^[A-Za-z0-9._]{1,30}$`.
+
+```bash
+curl "https://your-spamfilter-host/api/checkProfile?username=instagram"
+```
+
+Response (exact shape the client script expects):
+
+```json
+{
+  "data": {
+    "username": "instagram",
+    "is_private": false,
+    "spam_follower_setting_enabled": false
+  }
+}
+```
+
+Status codes: `200` verified, `400` invalid username, `404` profile not found,
+`429` rate limited (client or upstream), `500` missing keys, `502` upstream
+unavailable. RapidAPI keys live only in environment variables and are never
+sent to a browser. Requests are rate limited per IP (default 30/minute) to
+protect the RapidAPI quota on a single-node host.
+
+## Use on pscheapsmm.com
 
 ### Browser-side validation (order form)
-Add the shared module next to your existing link input. The only requirement is
-`id="link"`; the status elements are created automatically:
+
+Add the shared script next to your existing link input. The only requirement is
+`id="link"`; status elements are created automatically:
 
 ```html
 <input type="text" id="link" name="link" class="form-control" required>
 
-<script>window.SPAM_FILTER_API_BASE = 'https://spamfilter-api.vercel.app';</script>
-<script src="https://spamfilter-api.vercel.app/spamfilter.module.js" defer></script>
+<script>window.SPAM_FILTER_API_BASE = 'https://your-spamfilter-host';</script>
+<script src="https://your-spamfilter-host/js/app.js" defer></script>
 ```
 
-What it does on blur/Enter: normalizes Instagram URLs, accepts reel/post/story/
-share links directly, and verifies profile links **and bare @usernames** through
-`/api/checkProfile`, showing Private / "Flag for Review" errors next to the
-input. Panel pages never see a RapidAPI key.
+On blur (or Enter) it normalizes Instagram URLs, accepts reel/post/story/share
+links directly, and verifies profile links **and bare @usernames** through
+`/api/checkProfile`, showing Private / "Flag for Review" errors inline.
 
 ### Server-side verification (PHP, recommended as a second gate)
-`pscheapsmm.com` can also verify usernames on the server when an order is
-submitted — no CORS involved at all:
 
 ```php
 function spamfilter_verify(string $username): array {
@@ -51,7 +83,7 @@ function spamfilter_verify(string $username): array {
     if (!preg_match('/^[A-Za-z0-9._]{1,30}$/', $username)) {
         return ['ok' => false, 'reason' => 'invalid_username'];
     }
-    $url = 'https://spamfilter-api.vercel.app/api/checkProfile?username=' . rawurlencode($username);
+    $url = 'https://your-spamfilter-host/api/checkProfile?username=' . rawurlencode($username);
     $ch = curl_init($url);
     curl_setopt_array($ch, [
         CURLOPT_RETURNTRANSFER => true,
@@ -73,114 +105,87 @@ function spamfilter_verify(string $username): array {
 }
 ```
 
-Reject the order when `ok` is `false`; `reason` maps to the same messages the
-browser script shows.
+Reject the order when `ok` is `false`.
 
 ### Cross-origin browser calls
-`pscheapsmm.com` (and `www.pscheapsmm.com`) are already in the CORS allowlist,
-so `fetch` calls from panel pages succeed. To allow additional panel domains,
-add them to the `ALLOWED_ORIGINS` environment variable shown below.
 
----
+Browser `fetch` calls from `pscheapsmm.com` / `www.pscheapsmm.com` (and
+`toxicsmm.com`) are allowed by the CORS allowlist. Loading `/js/app.js` via a
+`<script>` tag needs no CORS at all. Add more panel domains through
+`ALLOWED_ORIGINS`.
 
-## 🛠️ Setup Instructions
-### 1️⃣ Clone the Repository
+## Deploy on Hostinger
+
+Shared cPanel hosting cannot run Node.js; use a **Hostinger VPS**.
+
+1. Provision the VPS (Ubuntu template), point your domain's A record at it, and
+   open ports 80/443 in the Hostinger firewall.
+2. Install Node.js 18+ (e.g. via NodeSource) and nginx:
+   ```bash
+   curl -fsSL https://deb.nodesource.com/setup_20.x | sudo -E bash -
+   sudo apt-get install -y nodejs nginx
+   sudo apt-get install -y certbot python3-certbot-nginx
+   ```
+3. Get the code and install dependencies:
+   ```bash
+   sudo git clone https://github.com/prabhsingh13/spamfilter.api.git /opt/spamfilter
+   cd /opt/spamfilter
+   sudo cp .env.example .env && sudo nano .env   # fill keys/origins
+   sudo npm ci --omit=dev
+   ```
+4. Run it under PM2 (auto-restart, boot startup):
+   ```bash
+   sudo npm i -g pm2
+   sudo pm2 start src/server.js --name spamfilter
+   sudo pm2 save && sudo pm2 startup
+   ```
+5. Reverse-proxy with nginx (`/etc/nginx/sites-available/spamfilter`):
+   ```nginx
+   server {
+       server_name your-spamfilter-host;
+       location / {
+           proxy_pass http://127.0.0.1:3000;
+           proxy_set_header Host $host;
+           proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+       }
+   }
+   ```
+   Then: `sudo ln -s /etc/nginx/sites-available/spamfilter /etc/nginx/sites-enabled/`,
+   `sudo nginx -t && sudo systemctl reload nginx`, and
+   `sudo certbot --nginx -d your-spamfilter-host` for HTTPS.
+6. Verify: `curl https://your-spamfilter-host/api/checkProfile?username=instagram`
+   should return the normalized JSON above.
+
+## Local development
+
 ```bash
-git clone https://github.com/prabhsingh13/spamfilter.api.git
-cd spamfilter.api
-```
-
-### 2️⃣ Install Dependencies
-```bash
+cp .env.example .env    # add keys
 npm install
+npm test                # upstream + route suites (no real API calls)
+npm run dev             # http://localhost:3000
 ```
 
-### 3️⃣ Add Environment Variables
-Create a `.env` file for local runs (it is git-ignored) and set the same
-variables in **Vercel → Project → Settings → Environment Variables**:
-```env
-RAPIDAPI_KEY_1=your_first_api_key
-RAPIDAPI_KEY_2=your_second_api_key
-ALLOWED_ORIGINS=https://pscheapsmm.com,https://toxicsmm.com
-```
+## Environment variables
 
-`ALLOWED_ORIGINS` (optional) is a comma-separated list of the exact origins
-allowed to call `/api/checkProfile` from a browser. When it is not set, the
-built-in allowlist (`pscheapsmm.com`, `toxicsmm.com`, and this deployment)
-applies. Unknown origins receive no CORS headers, so browsers cannot read the
-response cross-site.
+| Variable         | Purpose                                                       |
+| ---------------- | ------------------------------------------------------------ |
+| `PORT`           | Listen port (default 3000)                                   |
+| `RAPIDAPI_KEY_1` | Primary RapidAPI key (server-side only)                      |
+| `RAPIDAPI_KEY_2` | Secondary key; used when the primary is rate limited         |
+| `ALLOWED_ORIGINS`| Comma-separated browser origins allowed to call the API      |
 
-### 4️⃣ Run Locally
-```bash
-vercel dev
-```
+## Security notes
 
----
+- RapidAPI keys exist only in `.env` / server environment; the browser talks to
+  `/api/checkProfile`, never to RapidAPI.
+- Usernames are validated server-side before any upstream request.
+- Responses are normalized to the three fields the client needs — no extra
+  profile data is exposed.
+- Basic security headers (`nosniff`, `DENY` framing, `no-referrer`) and a
+  per-IP API rate limit are applied on every request.
+- `.env` is git-ignored. Keys leaked in this repo's earlier history must stay
+  rotated; never re-commit them.
 
-## 📌 API Usage
-### **Endpoint:** `/api/checkProfile?username={username}`
+## Contact
 
-#### ✅ **Example Request:**
-```bash
-GET https://spamfilter-api.vercel.app/api/checkProfile?username=instagram
-```
-
-#### 📜 **Example Response:**
-```json
-{
-  "data": {
-    "username": "instagram",
-    "is_private": false,
-    "spam_follower_setting_enabled": false
-  }
-}
-```
-
----
-
-## 📂 Project Structure
-```
-📦 repo root (github.com/prabhsingh13/spamfilter.api)
- ┣ 📂 api
- ┃ ┗ 📜 checkProfile.js    # /api/checkProfile Vercel function (key-safe proxy)
- ┣ 📂 public
- ┃ ┣ 📜 index.html             # Same-origin demo/test page (loads the module)
- ┃ ┗ 📜 spamfilter.module.js   # THE validator — panels load this from the deployment
- ┣ 📜 index.html               # Panel integration snippet + live preview of it
- ┣ 📜 .env                 # Local-only, git-ignored — never commit
- ┣ 📜 package.json
- ┣ 📜 vercel.json
- ┣ 📜 .gitignore
- ┗ 📜 README.md
-```
-
----
-
-## 🔐 Security Notes
-- RapidAPI keys exist **only** as environment variables on the server. No key
-  is ever sent to the browser; the client calls this proxy instead.
-- The `username` query parameter is validated server-side against
-  `^[A-Za-z0-9._]{1,30}$` before any upstream request is made.
-- Upstream responses are normalized to the three fields the client needs, so
-  no extra profile data is exposed.
-- `.env` is git-ignored. If keys were ever committed, rotate them on RapidAPI
-  and update the Vercel environment variables — removing the file does not
-  remove them from git history.
-
-## 🚀 Deploy on Vercel
-1. **Push your code to GitHub**
-2. **Go to Vercel Dashboard**
-3. **Connect the GitHub Repository**
-4. **Set environment variables** (same as `.env` file)
-5. **Deploy & Get Live URL** 🎉
-
----
-
-## 📧 Contact
-For queries or support, feel free to reach out:
-📩 Email: prabhjeetsingh1013@gmail.com  
-📷 Instagram: [@prabshingh.13](https://instagram.com/prabhsingh.13)
-
----
-
-⭐ **If you find this project useful, don't forget to give it a star on GitHub!** ⭐
+📩 prabhjeetsingh1013@gmail.com · Instagram: [@prabhsingh.13](https://instagram.com/prabhsingh.13)

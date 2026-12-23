@@ -1,17 +1,19 @@
 {
-  "name": "spamfilter.api",
-  "version": "1.0.0",
-  "main": "index.js",
+  "name": "spamfilter",
+  "version": "2.0.0",
+  "private": true,
+  "description": "Instagram profile spam/privacy checker: Express API proxy + single-page verifier UI for SMM panel order forms.",
+  "type": "module",
+  "main": "src/server.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "test": "node --test test/upstream.test.js test/server.test.js"
   },
-  "keywords": [],
-  "author": "",
-  "license": "ISC",
-  "description": "",
+  "engines": {
+    "node": ">=18"
+  },
   "dependencies": {
-    "axios": "^1.7.9",
-    "cors": "^2.8.5",
     "dotenv": "^16.4.7",
     "express": "^4.21.2"
   }

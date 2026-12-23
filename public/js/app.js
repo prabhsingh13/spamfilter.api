@@ -1,20 +1,19 @@
 /*
- * Spam Filter link/username validator (Module 2), single source of truth.
+ * Spam Filter link/username validator — the only client script in this project.
  *
- * Served at: https://spamfilter-api.vercel.app/spamfilter.module.js
+ * Served by this app at:  https://<your-spamfilter-host>/js/app.js
  *
- * Panel usage (e.g. pscheapsmm.com order form):
+ * Panel usage (pscheapsmm.com order form):
  *   <input type="text" id="link" name="link" class="form-control" required>
- *   <script>window.SPAM_FILTER_API_BASE = 'https://spamfilter-api.vercel.app';</script>
- *   <script src="https://spamfilter-api.vercel.app/spamfilter.module.js" defer></script>
+ *   <script>window.SPAM_FILTER_API_BASE = 'https://<your-spamfilter-host>';</script>
+ *   <script src="https://<your-spamfilter-host>/js/app.js" defer></script>
  *
- * The module auto-creates the status elements (#link-error, #link-success,
- * #link-loading) when the input's parent does not already contain them, so no
- * markup changes are required on the panel page. Only the input's id="link"
- * matters.
+ * Requirements: the input must have id="link". The status elements
+ * (#link-error, #link-success, #link-loading) are created automatically when
+ * missing, so panels need no markup changes.
  *
- * Same-origin pages (the bundled demo) can omit SPAM_FILTER_API_BASE; requests
- * then go to /api/checkProfile on the current origin.
+ * On this app's own page the requests are same-origin (/api/checkProfile);
+ * panels set window.SPAM_FILTER_API_BASE to this host instead.
  */
 (function () {
     'use strict';
@@ -132,7 +131,8 @@
         function profileUsername(url) {
             try {
                 var parts = new URL(url).pathname.split('/').filter(Boolean);
-                return extractUsername(parts[0] || '') ? extractUsername(parts[0]).clean : null;
+                var parsed = extractUsername(parts[0] || '');
+                return parsed ? parsed.clean : null;
             } catch (e) {
                 return null;
             }
@@ -179,20 +179,17 @@
                 })
                 .then(function (result) {
                     clearTimeout(timer);
-                    loadingDiv.style.display = 'none';
                     if (inFlight && inFlight.signal === signal) inFlight = null;
+                    loadingDiv.style.display = 'none';
 
                     if (!result || !result.data) {
                         showError('\u274C Unable to verify profile. Try again later.');
                         return;
                     }
 
-                    var isPrivate = result.data.is_private === true;
-                    var spamFlag = result.data.spam_follower_setting_enabled === true;
-
-                    if (isPrivate) {
+                    if (result.data.is_private === true) {
                         showError('\u274C Profile is private.<br>Please make it public before placing an order.');
-                    } else if (spamFlag) {
+                    } else if (result.data.spam_follower_setting_enabled === true) {
                         showError('\u274C "Flag for Review" is ON.<br>Please turn it OFF before placing an order.<br><span style="color:#555;">Ignore, if you just turned it off.</span>');
                     } else {
                         showSuccess('\u2705 Account is Public, You can place an order.');
@@ -269,7 +266,7 @@
         }
 
         linkInput.addEventListener('blur', validate);
-        // Enter inside the input should validate too, not submit the form early.
+        // Enter inside the input validates too instead of submitting early.
         linkInput.addEventListener('keydown', function (event) {
             if (event.key === 'Enter') {
                 event.preventDefault();
