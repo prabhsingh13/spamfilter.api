@@ -1,8 +1,12 @@
-# Node modules
+# Secrets are never committed
+.env
+*.env
+
+# Dependencies
 node_modules/
 
-# Environment variables
-.env
+# Vercel local state
+.vercel/
 
 # Logs
 logs/
@@ -12,4 +16,3 @@ npm-debug.log*
 # OS / IDE
 .DS_Store
 .vscode/
-.vercel
